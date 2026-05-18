@@ -54,5 +54,38 @@
 
 ---
 
-**Hinweis:** Dieser Folder `HB-LC-Dim5-VIVA-CV-v1.0/` ist ein **eingefrorener Snapshot** der v1.0-Release.
-Die Weiterentwicklung (v1.1+) erfolgt im Hauptordner `HB-LC-Dim5-VIVA-CV/`.
+## v1.1 (work in progress)
+
+**Konzept-Refactor — Channel-Struktur vereinfacht.**
+
+Vorher 5 Profile-Channels (ein Channel pro Biotop, Max-Vote-Auswahl) — semantisch unklar weil man "Süßwasser zu 100%" einschalten musste statt das Profil zu wählen.
+
+Neu: **3 Channels mit klar getrennten Aufgaben:**
+
+| Ch | Funktion | Type |
+|---|---|---|
+| Ch1 | **Tageslicht-Master** — Helligkeit-Cap für das gewählte Tagesprofil | DIMMER |
+| Ch2 | **Mondphasen-Master** — Helligkeit-Cap für das Mond-Overlay bei Nacht | DIMMER |
+| Ch3 | **Programm-Selector** — Dropdown: Neutral / Süßwasser / Meerwasser / Wüste / Jungel | DIMMER mit option_integer-Conversion |
+
+### Neues Profil
+
+- **NEUTRAL** (Default): Reines Weißlicht mit Sonnenstand-Modulation (ramp on/off, kein Biotop-Farbeffekt). Stand-by-Profil wenn nichts spezielles gewählt ist.
+
+### Logik
+
+- Ch1=0% → Tageslicht aus (egal welches Programm gewählt)
+- Ch1>0% → Profil[Ch3-Option] wird mit Master Ch1/200 angewendet
+- Ch2>0% AND phase=NIGHT → Mond-Overlay wird mit Master Ch2/200 × Mondphase-Helligkeit dazugemischt
+- Sun/Moon-Offsets in dev_master bleiben wie in v1.0
+
+### Sonstige Änderungen
+
+- Firmware-Version: 0x10 → **0x11**
+- XML device version: 1 → **2** (zwingt CCU-Cache-Refresh beim Re-Pair)
+
+### Migration von v1.0
+
+- Sketch neu flashen + **Boot-Reset** (EEPROM-Layout-Änderung wegen Channel-Count 5→3)
+- Gerät in CCU löschen + neu pairen
+- Vorhandene CCU-Programme die auf Ch4/Ch5 zeigten müssen auf Ch3 (Programm-Selector) umgestellt werden

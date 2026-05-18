@@ -47,7 +47,7 @@ public:
       lastFullComputeMs(0),
       lastSeenEpoch(0xFFFFFFFFUL)         // wird im init() auf aktuellen Wert gesetzt
   {
-    for (uint8_t i = 0; i < 5; i++) lastLvl[i] = 0xFF;  // Ungueltig -> erster Tick = full
+    for (uint8_t i = 0; i < 3; i++) lastLvl[i] = 0xFF;  // Ungueltig -> erster Tick = full
   }
 
   void init() {
@@ -81,13 +81,13 @@ private:
   }
 
   void process() {
-    // 5-Channel-Architektur (v1.0):
-    //   Ch1..Ch4 = Tageslicht-Profile (Suesswasser/Meerwasser/Wueste/Jungel)
-    //   Ch5 = Mondlicht
-    // Max-Vote: Channel mit hoechstem LEVEL gewinnt als aktives Tagesprofil.
-    uint8_t lvl[5];
+    // 3-Channel-Architektur (v1.1):
+    //   Ch1 = Tageslicht-Master (Slider 0..100% = Helligkeits-Cap fuer Tagesprofil)
+    //   Ch2 = Mondphasen-Master (Slider 0..100% = Helligkeits-Cap fuer Mond-Overlay)
+    //   Ch3 = Programm-Selector (Option 0..4: Neutral/Suessw./Meerw./Wueste/Jungel)
+    uint8_t lvl[3];
     bool changed = false;
-    for (uint8_t i = 0; i < 5; i++) {
+    for (uint8_t i = 0; i < 3; i++) {
       lvl[i] = sdev.channel(i + 1).status();
       if (lvl[i] != lastLvl[i]) { lastLvl[i] = lvl[i]; changed = true; }
     }
@@ -109,13 +109,15 @@ private:
     int16_t sunOffMin  = geo.sunOffsetMin();    // -100..+100 min
     int16_t moonOffDay = geo.moonOffsetDays();  //  -10..+10 d
 
-    // Aktives Tagesprofil (Ch1..Ch4): Maximum gewinnt. actIdx 0 = keines.
-    uint8_t actIdx = 0;
-    uint8_t actLvl = 0;
-    for (uint8_t i = 0; i < 4; i++) {
-      if (lvl[i] > actLvl) { actLvl = lvl[i]; actIdx = i + 1; }
-    }
-    uint8_t moonLvl = lvl[4];
+    // Ch1 = Tageslicht-Master, Ch2 = Mondphasen-Master, Ch3 = Programm-Selector
+    uint8_t daylightLvl = lvl[0];   // Ch1 0..200
+    uint8_t moonLvl     = lvl[1];   // Ch2 0..200
+    // Ch3-Status mapped auf programIdx 0..4:
+    //   device 0..19 -> 0 NEUTRAL, 20..59 -> 1 SUESS, 60..99 -> 2 MEER,
+    //   100..139 -> 3 WUESTE, 140..200 -> 4 JUNGEL
+    // (anchor-Werte 0,40,80,120,160 aus XML option_integer-Conversion)
+    uint8_t programIdx = (lvl[2] + 20) / 40;
+    if (programIdx > 4) programIdx = 4;
 
     // ---- CCU-Zeit-Resync ----
     // Wenn die CCU einen neuen UTC-Epoch geschrieben hat (CURRENT_TIME-Param
@@ -152,13 +154,16 @@ private:
     uint8_t r = 0, g = 0, b = 0, kw = 0;
 
     // --- Tagesprofil ---
-    if (actIdx > 0) {
-      float master = (float)actLvl / 200.0f;
-      switch (actIdx) {
-        case 1: profileSuesswasser(phase, progress, master, r, g, b, kw); break;
-        case 2: profileMeerwasser (phase, progress, master, r, g, b, kw); break;
-        case 3: profileWueste     (phase, progress, master, r, g, b, kw); break;
-        case 4: profileJungel     (phase, progress, master, r, g, b, kw); break;
+    // Tageslicht-Master Ch1 entscheidet ueber Helligkeit, Ch3 ueber Farbprofil.
+    // Ch1=0 -> Tageslicht komplett aus (egal welches Programm gewaehlt ist).
+    if (daylightLvl > 0) {
+      float master = (float)daylightLvl / 200.0f;
+      switch (programIdx) {
+        case 0: profileNeutral     (phase, progress, master, r, g, b, kw); break;
+        case 1: profileSuesswasser (phase, progress, master, r, g, b, kw); break;
+        case 2: profileMeerwasser  (phase, progress, master, r, g, b, kw); break;
+        case 3: profileWueste      (phase, progress, master, r, g, b, kw); break;
+        case 4: profileJungel      (phase, progress, master, r, g, b, kw); break;
       }
     }
 
@@ -196,20 +201,20 @@ private:
       case PHASE_EVENING: phase_factor = 1.0f - progress; break;
     }
 
-    // Ch1..Ch4: nur das gewinnende Profil meldet einen LEVEL_REAL > 0.
-    uint8_t eff[5] = {0, 0, 0, 0, 0};
-    if (actIdx >= 1 && actIdx <= 4) {
-      eff[actIdx - 1] = (uint8_t)((float)actLvl * phase_factor);
-    }
-    // Ch5 Mond: aktiv nur bei NIGHT.
+    // Ch1 Tageslicht: effektive Helligkeit = Slider × Phase-Faktor.
+    // Ch2 Mond: aktiv nur bei NIGHT, Wert = Slider × Mondphasen-Helligkeit.
+    // Ch3 Programm: LEVEL_REAL = LEVEL (Selector-Wert, keine Modulation).
+    uint8_t eff[3] = {0, 0, 0};
+    eff[0] = (uint8_t)((float)daylightLvl * phase_factor);
     if (phase == PHASE_NIGHT && moonLvl > 0) {
       uint32_t utc = (uint32_t)time.nowUTC();
       utc += (int32_t)moonOffDay * 86400L;
       float bright = moonBrightness(utc);
-      eff[4] = (uint8_t)((float)moonLvl * bright);
+      eff[1] = (uint8_t)((float)moonLvl * bright);
     }
+    eff[2] = lvl[2];  // Programm-Selector pass-through
 
-    for (uint8_t i = 1; i <= 5; i++) {
+    for (uint8_t i = 1; i <= 3; i++) {
       control.setEffectiveLevel(i, eff[i - 1]);
     }
 
@@ -242,7 +247,8 @@ private:
     DPRINT(F(" ss="));       DDEC(ss);
     DPRINT(F(" now="));      DDEC(now_min);
     DPRINT(F(" ph="));       DDEC((int)phase);
-    DPRINT(F(" act="));      DDEC((int)actIdx);
+    DPRINT(F(" prog="));     DDEC((int)programIdx);
+    DPRINT(F(" day="));      DDEC((int)daylightLvl);
     DPRINT(F(" moon="));     DDEC((int)moonLvl);
     DPRINT(F(" rgbkw="));    DDEC(r);DPRINT(F(","));DDEC(g);DPRINT(F(","));DDEC(b);DPRINT(F(","));DDECLN(kw);
   }
@@ -252,7 +258,7 @@ private:
   uint8_t      pR, pG, pB, pWW, pKW;
   AquaTime&   time;
   uint32_t    tickInterval;
-  uint8_t     lastLvl[5];          // letzter gelesener Channel-Status (Ch1..Ch5)
+  uint8_t     lastLvl[3];          // letzter gelesener Channel-Status (Ch1..Ch3)
   uint32_t    lastFullComputeMs;   // millis() vom letzten Full-Compute
   uint32_t    lastSeenEpoch;       // letzter gelesener CURRENT_TIME-Wert (fuer Change-Detection)
 };

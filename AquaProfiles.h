@@ -53,7 +53,15 @@ inline void applyProfile(DayPhase phase, float progress, float master,
 
 // ===== Profil-Definitionen (Farb-Tabellen) =====
 
-// Ch1 - Suesswasser-Aquarium
+// Program 0 - Neutral (Default)
+// Reines Weisslicht mit Sonnenstand-Modulation, kein Farbprofil.
+// Sunrise/Sunset: schwach warm (KW etwas reduziert, Hauch R)
+// Noon: volles Weisslicht
+static const ColorPoint kNeutralSunrise = {  40,  20,   0,  80 };
+static const ColorPoint kNeutralNoon    = {   0,   0,   0, 255 };
+static const ColorPoint kNeutralSunset  = {  40,  20,   0,  80 };
+
+// Program 1 - Suesswasser-Aquarium
 // "Tageslicht 6500K" - Mittagsweiss mit etwas Rot/Gruen (Pflanzen), warme Phasen
 static const ColorPoint kSuessSunrise = { 220,  60,   0,  20 };
 static const ColorPoint kSuessNoon    = { 120, 140, 100, 255 };
@@ -78,6 +86,10 @@ static const ColorPoint kJungelNoon    = {  30, 255,  60, 100 };
 static const ColorPoint kJungelSunset  = {  80, 160,  20,   0 };
 
 // Convenience-Wrapper fuer den Switch in AquaOutput
+inline void profileNeutral(DayPhase ph, float pr, float ma,
+                           uint8_t& r, uint8_t& g, uint8_t& b, uint8_t& kw) {
+  applyProfile(ph, pr, ma, kNeutralSunrise, kNeutralNoon, kNeutralSunset, r, g, b, kw);
+}
 inline void profileSuesswasser(DayPhase ph, float pr, float ma,
                                uint8_t& r, uint8_t& g, uint8_t& b, uint8_t& kw) {
   applyProfile(ph, pr, ma, kSuessSunrise,  kSuessNoon,  kSuessSunset,  r, g, b, kw);

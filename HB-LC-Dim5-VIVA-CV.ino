@@ -80,18 +80,22 @@ const struct DeviceInfo PROGMEM devinfo = {
     "0000000000",           // Device Serial (dito)
     {0xFC,0x65},            // Device Model: HB-LC-Dim5-VIVA-CV (Modell-ID
                             //   vom Vorgaenger HB-LC-Aqua5PWM-CV uebernommen)
-    0x10,                   // Firmware Version 1.0 (v1.0 = initial release 2026-05-18)
+    0x11,                   // Firmware Version (high nibble = major, low = minor)
+                            //   0x10 = v1.0 (initial release 2026-05-18)
+                            //   0x11 = v1.1 (work in progress)
     as::DeviceType::Dimmer, // Device Type
     {0x01,0x00}             // Info Bytes
 };
 
 // ===== AskSin++ Setup =====
-// 5 Kanaele - eins pro Profil (Suesswasser/Meerwasser/Wueste/Jungel/Mond).
-// Max-Vote: hoechster LEVEL gewinnt als aktives Tagesprofil.
+// 3 Kanaele:
+//   Ch1 = Tageslicht-Master (Dimmer 0..100% fuer Tagesprofil-Helligkeit)
+//   Ch2 = Mondphasen-Master (Dimmer 0..100% fuer Mond-Overlay)
+//   Ch3 = Programm-Selector (Option: Neutral/Suessw./Meerw./Wueste/Jungel)
 typedef LibSPI<CC1101_CS> RadioSPI;
 typedef AskSin<StatusLed<LED_BUILTIN>,NoBattery,Radio<RadioSPI,CC1101_GDO0> > HalType;
 typedef DimmerChannel<HalType,PEERS_PER_CHANNEL,Aqua5PWMList0> ChannelType;
-typedef DimmerDevice<HalType,ChannelType,5,1,Aqua5PWMList0> DimmerType;
+typedef DimmerDevice<HalType,ChannelType,3,1,Aqua5PWMList0> DimmerType;
 
 HalType hal;
 DimmerType sdev(devinfo,0x20);
@@ -102,12 +106,10 @@ typedef aqua::AquaDimmerControl<HalType,DimmerType,PWM16<> > ControlType;
 ControlType control(sdev);
 ConfigButton<DimmerType> cfgBtn(sdev);
 
-// Interne Buttons fuer die 5 Profil-Channels (peer-link Targets via Config-Button)
+// Interne Buttons fuer die 3 Channels (peer-link Targets via Config-Button)
 InternalButton<DimmerType> btn1(sdev, 1);
 InternalButton<DimmerType> btn2(sdev, 2);
 InternalButton<DimmerType> btn3(sdev, 3);
-InternalButton<DimmerType> btn4(sdev, 4);
-InternalButton<DimmerType> btn5(sdev, 5);
 
 // ===== Temperatursensor (unveraendert) =====
 class TempSens : public Alarm {
@@ -197,9 +199,9 @@ public:
 
   // Live-Werte
   void redraw() {
-    // Aktuelle Levels der 5 Profil-Kanaele auslesen (0..200 -> 0..100%)
-    uint8_t levels[5];
-    for (uint8_t i = 0; i < 5; i++) {
+    // Aktuelle Levels der 3 Kanaele auslesen (Ch1 Tageslicht, Ch2 Mond, Ch3 Programm)
+    uint8_t levels[3];
+    for (uint8_t i = 0; i < 3; i++) {
       levels[i] = sdev.channel(i + 1).status();   // 0..200
     }
     // Sun/Moon Offsets aus den Geraete-Einstellungen (List0)
@@ -250,15 +252,15 @@ public:
     tft.setTextColor(COL_FG, COL_BG);
     if (ss >= 0) { print2(tft, ss / 60); tft.print(':'); print2(tft, ss % 60); } else tft.print("--:--");
 
-    // ---- Kanal-Balken (5 Profil-Channels) ----
-    const uint16_t cols[5] = {COL_R, COL_G, COL_B, COL_WW, COL_KW};
-    const char*    labels[5] = {"R","G","B","W","K"};
+    // ---- Kanal-Balken (Tageslicht / Mond / Programm) ----
+    const uint16_t cols[3] = {COL_SUN, COL_MOON, COL_FG};
+    const char*    labels[3] = {"Tag","Mnd","Prg"};
     uint8_t y0 = 62;
     uint8_t bh = 44;      // Hoehe eines Balkens (etwas reduziert wegen SR/SS-Zeile)
-    uint8_t bw = 20;      // Breite eines Balkens
-    uint8_t gap = 4;
-    uint8_t x = 4;
-    for (uint8_t i = 0; i < 5; i++) {
+    uint8_t bw = 30;      // Breite eines Balkens (breiter weil nur 3)
+    uint8_t gap = 8;
+    uint8_t x = 8;
+    for (uint8_t i = 0; i < 3; i++) {
       uint8_t h = (uint8_t)((uint16_t)levels[i] * bh / 200);   // 0..bh px
       // Balken-Hintergrund loeschen
       tft.fillRect(x, y0, bw, bh, COL_BG);
@@ -333,11 +335,10 @@ void setup () {
   DPRINTLN(F("[setup] tft ok"));
 #endif
 
-  // DimmerControl bekommt fuer alle 5 Channels den Dummy-Pin - die Channel-Levels
+  // DimmerControl bekommt fuer alle 3 Channels den Dummy-Pin - die Channel-Levels
   // bleiben so reine "Schalter"-Werte, die echten PWM-Pins werden von AquaOutput
   // angesteuert (Programm-Logik mit Sonnenstand/Mondphase, siehe AquaOutput.h).
-  bool first = control.init(hal,
-      DUMMY_PIN, DUMMY_PIN, DUMMY_PIN, DUMMY_PIN, DUMMY_PIN);
+  bool first = control.init(hal, DUMMY_PIN, DUMMY_PIN, DUMMY_PIN);
 
   aquaOutput.init();
 
@@ -356,14 +357,6 @@ void setup () {
 
     sdev.channel(3).peer(btn3.peer());
     l3 = sdev.channel(3).getList3(btn3.peer());
-    l3.lg().actionType(AS_CM_ACTIONTYPE_INACTIVE);
-
-    sdev.channel(4).peer(btn4.peer());
-    l3 = sdev.channel(4).getList3(btn4.peer());
-    l3.lg().actionType(AS_CM_ACTIONTYPE_INACTIVE);
-
-    sdev.channel(5).peer(btn5.peer());
-    l3 = sdev.channel(5).getList3(btn5.peer());
     l3.lg().actionType(AS_CM_ACTIONTYPE_INACTIVE);
   }
 
