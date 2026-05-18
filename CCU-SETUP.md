@@ -86,13 +86,15 @@ viva tzH=1 tzMin=60 latD=482 lonD=164 raw[20-25]=...  doy=152 sr=240 ss=1188 now
 3. Config-Button am Gerät 1× kurz drücken → CCU erkennt es als `HB-LC-Dim5-VIVA-CV`
 4. Geräte-Einstellungen aufrufen → Lat/Lon/TZ überprüfen, ggf. anpassen für eure Fisch-Herkunftsregion
 5. Daily-Sync-Programm einrichten (siehe oben)
-6. Channel 1-5 als Programm-Aktivierungen verwenden:
-   - Ch1 → Süßwasser-Tageslicht
-   - Ch2 → Meerwasser-Tageslicht
-   - Ch3 → Wüste-Terrarium
-   - Ch4 → Jungel-Terrarium
-   - Ch5 → Mondlicht (überlagert nachts wenn aktiv)
-7. Channel 6/7 = Sun- bzw. Moon-Encoder-Offsets (-120..+120 min / -14..+14 d, Mitte=Level 100=neutral)
+6. Channels v1.1:
+   - **Ch1 (Tageslicht)** — Dimmer 0..100% = Helligkeit-Master für das gewählte Tagesprofil
+   - **Ch2 (Mondphasen)** — Dimmer 0..100% = Helligkeit-Master für das Mond-Overlay bei Nacht
+   - **Ch3 (Programm)** — Dropdown: Neutral / Süßwasser / Meerwasser / Wüste / Jungel
+7. Logik:
+   - Ch1=0% → Tageslicht aus, Ch3-Auswahl egal
+   - Ch1>0% + Ch3=Süßwasser → Süßwasser-Profil mit Ch1-Helligkeit
+   - Ch2>0% + Nacht → Mond-Overlay zusätzlich, moduliert mit aktueller Mondphase
+8. Sun/Moon-Offsets (für Fischherkunfts-Justierung): in den Geräte-Einstellungen direkt
 
 ## Boot-Time Factory-Reset
 
