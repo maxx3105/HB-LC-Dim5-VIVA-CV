@@ -54,9 +54,7 @@ public:
     pinMode(pR,  OUTPUT); analogWrite(pR,  0);
     pinMode(pG,  OUTPUT); analogWrite(pG,  0);
     pinMode(pB,  OUTPUT); analogWrite(pB,  0);
-    // pWW (PA9) bewusst NICHT initialisieren: PA9 = USART1_TX wenn USE_HW_SERIAL
-    // aktiv. analogWrite(PA9, ...) konfiguriert den Pin um und zerstoert die
-    // Serial-Ausgabe (-> Crash beim naechsten DPRINT).
+    pinMode(pWW, OUTPUT); analogWrite(pWW, 0);
     pinMode(pKW, OUTPUT); analogWrite(pKW, 0);
 
     // Initialen CURRENT_TIME-Wert merken, damit beim ersten Tick nicht
@@ -151,7 +149,7 @@ private:
     float progress = 0.0f;
     DayPhase phase = dayPhase(now_min, sr, ss, progress);
 
-    uint8_t r = 0, g = 0, b = 0, kw = 0;
+    uint8_t r = 0, g = 0, b = 0, ww = 0, kw = 0;
 
     // --- Tagesprofil ---
     // Tageslicht-Master Ch1 entscheidet ueber Helligkeit, Ch3 ueber Farbprofil.
@@ -159,11 +157,11 @@ private:
     if (daylightLvl > 0) {
       float master = (float)daylightLvl / 200.0f;
       switch (programIdx) {
-        case 0: profileNeutral     (phase, progress, master, r, g, b, kw); break;
-        case 1: profileSuesswasser (phase, progress, master, r, g, b, kw); break;
-        case 2: profileMeerwasser  (phase, progress, master, r, g, b, kw); break;
-        case 3: profileWueste      (phase, progress, master, r, g, b, kw); break;
-        case 4: profileJungel      (phase, progress, master, r, g, b, kw); break;
+        case 0: profileNeutral     (phase, progress, master, r, g, b, ww, kw); break;
+        case 1: profileSuesswasser (phase, progress, master, r, g, b, ww, kw); break;
+        case 2: profileMeerwasser  (phase, progress, master, r, g, b, ww, kw); break;
+        case 3: profileWueste      (phase, progress, master, r, g, b, ww, kw); break;
+        case 4: profileJungel      (phase, progress, master, r, g, b, ww, kw); break;
       }
     }
 
@@ -184,7 +182,7 @@ private:
     analogWrite(pR,  r);
     analogWrite(pG,  g);
     analogWrite(pB,  b);
-    // pWW (PA9) NICHT beschreiben - USART1_TX-Konflikt.
+    analogWrite(pWW, ww);
     analogWrite(pKW, kw);
 
     // ---- LEVEL_REAL pro Channel an CCU melden ----

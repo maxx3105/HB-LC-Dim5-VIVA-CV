@@ -135,17 +135,21 @@
       </paramset>
     </channel>
     <!-- Ch3 = Programm-Selector. LEVEL als enum, Option-Dropdown mit 5 Biotop-Programmen.
-         Conversion option_integer mit anchor-Werten 0/40/80/120/160 (verteilt auf 0..200 LEVEL-Range). -->
-    <channel index="3" type="DIMMER" count="1">
+         Channel-Typ HB_PROGRAM (eigene HB-Konvention, siehe HB-AddOn-Renderer
+         /www/rega/esp/controls/hbprogram.fn). Der control-String "HB_PROGRAM.PROGRAM"
+         triggert in datapointconfigurator.fn unseren eigenen Dropdown-Renderer
+         statt der eQ-3-RGBW_AUTOMATIC-Standardliste.
+         AskSinPP-Sketch behandelt es weiter als normalen DimmerChannel.
+         Conversion option_integer mit anchor-Werten 0/40/80/120/160. -->
+    <channel index="3" type="HB_PROGRAM" count="1">
       <link_roles>
         <target name="SWITCH" />
       </link_roles>
       <paramset type="MASTER" id="program_ch_master">
-        <subset ref="physical_parameters" />
-        <subset ref="general_parameters" />
+        <subset ref="program_general_parameters" />
       </paramset>
       <paramset type="VALUES" id="program_ch_values">
-        <parameter id="PROGRAM" operations="read,write,event" control="DIMMER.LEVEL">
+        <parameter id="PROGRAM" operations="read,write,event" control="HB_PROGRAM.PROGRAM">
           <logical type="option">
             <option id="NEUTRAL" default="true"/>
             <option id="SUESSWASSER"/>
@@ -168,27 +172,17 @@
             <value_map device_value="160" parameter_value="4"/>
           </conversion>
         </parameter>
-        <parameter id="PROGRAM_REAL" operations="read,event" ui_flags="service">
-          <logical type="option">
-            <option id="NEUTRAL" default="true"/>
-            <option id="SUESSWASSER"/>
-            <option id="MEERWASSER"/>
-            <option id="WUESTE"/>
-            <option id="JUNGEL"/>
-          </logical>
-          <physical type="integer" interface="command" value_id="LEVEL_REAL">
-            <get request="LEVEL_GET" response="INFO_LEVEL" process_as_event="true"/>
-            <event frame="INFO_LEVEL"/>
-            <event frame="ACK_STATUS"/>
-            <event frame="INFO_POWERON"/>
-          </physical>
-          <conversion type="option_integer">
-            <value_map device_value="0"   parameter_value="0"/>
-            <value_map device_value="40"  parameter_value="1"/>
-            <value_map device_value="80"  parameter_value="2"/>
-            <value_map device_value="120" parameter_value="3"/>
-            <value_map device_value="160" parameter_value="4"/>
-          </conversion>
+        <parameter id="RAMP_TIME" operations="write">
+          <logical type="float" min="0.0" max="85825945.6" default="0.5" unit="s"/>
+          <physical type="integer" interface="store" id="RAMP_TIME" volatile="true"/>
+          <conversion type="float_integer_scale" factor="10"/>
+          <conversion type="integer_tinyfloat" mantissa_start="5" mantissa_size="11" exponent_start="0" exponent_size="5"/>
+        </parameter>
+        <parameter id="ON_TIME" operations="write">
+          <logical type="float" min="0.0" max="85825945.6" default="0.0" unit="s"/>
+          <physical type="integer" interface="store" id="ON_TIME" volatile="true"/>
+          <conversion type="float_integer_scale" factor="10"/>
+          <conversion type="integer_tinyfloat" mantissa_start="5" mantissa_size="11" exponent_start="0" exponent_size="5"/>
         </parameter>
       </paramset>
       <paramset type="LINK" id="program_ch_link">
@@ -250,7 +244,7 @@
   <paramset_defs>
     <paramset id="physical_parameters">
       <parameter id="REDUCE_TEMP_LEVEL" operations="read,write">
-        <logical type="integer" default="75" min="30" max="100" unit="�C" />
+        <logical type="integer" default="75" min="30" max="100" unit="&#176;C" />
         <physical type="integer" interface="config" list="1" index="52" size="1" />
       </parameter>
       <parameter id="REDUCE_LEVEL" operations="read,write">
@@ -259,7 +253,7 @@
         <conversion type="float_integer_scale" factor="200" />
       </parameter>
       <parameter id="OVERTEMP_LEVEL" operations="read,write">
-        <logical type="integer" default="80" min="30" max="100" unit="�C" />
+        <logical type="integer" default="80" min="30" max="100" unit="&#176;C" />
         <physical type="integer" interface="config" list="1" index="50" size="1" />
       </parameter>
       <parameter id="CHARACTERISTIC" operations="read,write">
@@ -319,6 +313,18 @@
           <option id="LOGIC_INVERSMUL" />
         </logical>
         <physical type="integer" interface="config" list="1" index="89" size="0.5" />
+      </parameter>
+    </paramset>
+    <!-- Minimaler Master-Paramset fuer Programm-Selector-Channel (Ch3).
+         Kein PWM-Output -> keine Temperatur-/Charakteristik-/Logik-Parameter. -->
+    <paramset id="program_general_parameters">
+      <parameter id="AES_ACTIVE" ui_flags="internal">
+        <logical type="boolean" default="false" />
+        <physical type="boolean" interface="internal" value_id="AES" />
+      </parameter>
+      <parameter id="TRANSMIT_TRY_MAX" operations="read,write">
+        <logical type="integer" min="0" max="10" default="6" />
+        <physical type="integer" interface="config" list="1" index="48" size="1" />
       </parameter>
     </paramset>
     <paramset id="dimmer_valueset">

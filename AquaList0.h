@@ -33,7 +33,7 @@ DEFREGISTER(Aqua5PWMReg0, MASTERID_REGS,
     0x24, 0x25,    // TIMEZONE_HOURS   (high, low) - signed int16 big-endian
     0x26,          // SUN_OFFSET_MIN              - byte, factor=1  offset=100
     0x27,          // MOON_OFFSET_DAYS            - byte, factor=10 offset=10
-    0x28, 0x29, 0x2A, 0x2B)   // CURRENT_TIME (4 bytes BE) - Unix UTC epoch
+    0x28, 0x29, 0x2A, 0x2B)    // CURRENT_TIME (4 bytes BE) - Unix UTC epoch
 
 class Aqua5PWMList0 : public RegList0<Aqua5PWMReg0> {
 public:

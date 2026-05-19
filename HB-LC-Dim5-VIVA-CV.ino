@@ -6,6 +6,13 @@
 
 #define STORAGEDRIVER at24cX<0x50,128,32>
 #define TICKS_PER_SECOND 500UL
+// USE_HW_SERIAL aktiv: ermoeglicht DPRINT-Debug auf USART1 (PA9/PA10) UND
+// triggert in AskSin++/Device.h die UUID-basierte DeviceID/Serial-Ableitung
+// aus der STM32-Hardware-UUID (0x1FFFF7E8). Ohne dieses Define waere die
+// Adresse {0,0,0} und das Geraet nicht anlernbar.
+// WICHTIG: PA9 wird gleichzeitig als WW-PWM-Pin genutzt (DIMMER4_PIN). Diese
+// Konstellation gilt laut alter Erfahrung als kritisch (USART1_TX vs. PWM),
+// laeuft in der aktuellen STM32duino-Maple-Version aber stabil.
 #define USE_HW_SERIAL
 
 
@@ -80,9 +87,8 @@ const struct DeviceInfo PROGMEM devinfo = {
     "0000000000",           // Device Serial (dito)
     {0xFC,0x65},            // Device Model: HB-LC-Dim5-VIVA-CV (Modell-ID
                             //   vom Vorgaenger HB-LC-Aqua5PWM-CV uebernommen)
-    0x11,                   // Firmware Version (high nibble = major, low = minor)
-                            //   0x10 = v1.0 (initial release 2026-05-18)
-                            //   0x11 = v1.1 (work in progress)
+    0x10,                   // Firmware Version (high nibble = major, low = minor)
+                            //   0x10 = v1.0 (initial release 2026-05-19)
     as::DeviceType::Dimmer, // Device Type
     {0x01,0x00}             // Info Bytes
 };
