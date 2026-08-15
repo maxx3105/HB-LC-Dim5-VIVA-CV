@@ -2,6 +2,14 @@
 
 Notizen für die CCU-seitige Einrichtung des Vivarium-Controllers.
 
+> ### ⚠️ Beim Update von einem älteren Stand: neu anlernen
+>
+> Mit dem Wegfall von `CURRENT_TIME` sind vier Register aus Liste 0 verschwunden. AskSin++ bildet über den Registersatz eine CRC (`MultiChannelDevice::checksum()`) und vergleicht sie beim Boot gegen den EEPROM — passt sie nicht, läuft `firstinit()` und das EEPROM wird mit den Defaults überschrieben. Das Gerät kommt also **unangelernt** hoch.
+>
+> Ablauf: Gerät in der CCU löschen → flashen → neu anlernen → Lat/Lon/TZ erneut eintragen.
+>
+> Die `device version` in der XML ist deshalb auf `3` gezogen, damit die CCU die Gerätebeschreibung neu einliest statt den alten Parametersatz (mit `CURRENT_TIME`) aus dem Cache zu zeigen.
+
 ## Geräte-Parameter (Geräteeinstellungen-Hauptseite)
 
 | Parameter | Bereich | Default | Bemerkung |
@@ -9,7 +17,8 @@ Notizen für die CCU-seitige Einrichtung des Vivarium-Controllers.
 | `LATITUDE` | -90.0 .. +90.0 ° | 48.2 (Wien) | Breitengrad des simulierten Lebensraums |
 | `LONGITUDE` | -180.0 .. +180.0 ° | 16.4 (Wien) | Längengrad |
 | `TIMEZONE_HOURS` | -12 .. +14 h | 1 (MEZ) | Timezone-Offset zu UTC, ganze Stunden |
-| `CURRENT_TIME` | uint32 Unix-Epoch (UTC) | 0 | **Fallback**, im Normalbetrieb nicht anfassen — siehe unten |
+
+Es gibt bewusst **keinen** Zeit-Parameter — die Uhrzeit läuft über das Funkprotokoll, siehe unten.
 
 Negative Werte funktionieren (Südhalbkugel-Fische). Auflösung 1 Nachkommastelle, ~11 km Genauigkeit am Äquator — vollkommen ausreichend für Sonnenstand-Berechnung.
 
@@ -42,13 +51,15 @@ viva time resp len=0x0F cmd=0x02 sub=0x04 data: 31 BD 25 67
 viva time synced: utc-epoch=1781164263
 ```
 
-Bleibt die zweite Zeile aus, antwortet die Zentrale nicht — dann greift der Fallback unten.
+Bleibt die zweite Zeile aus, antwortet die Zentrale nicht — siehe unten.
 
-### ⚠️ Fallback: `CURRENT_TIME` in Liste 0
+### ⚠️ Wenn die Zentrale nicht antwortet
 
-Der `0x3F`-Sync ist gegen OpenCCU verifiziert, allerdings mit einer eQ-3-**Original**-Geräte-ID. Ob der `rfd` auch einem Gerät mit **eigener** ID (`0xFC65`) antwortet, ist noch nicht am lebenden Gerät geprüft. Falls nicht, lässt sich die RTC weiterhin über den Listenparameter `CURRENT_TIME` (UTC-Unix-Epoch) stellen — per `putParamset` auf das **Gerät** (Adresse ohne `:0`, das trifft den `dimmer_dev_master`; mit `:0` landet man im leeren Maintenance-Kanal).
+Der `0x3F`-Sync ist gegen OpenCCU verifiziert, allerdings mit einer eQ-3-**Original**-Geräte-ID. Ob der `rfd` auch einem Gerät mit **eigener** ID (`0xFC65`) antwortet, ist noch nicht am lebenden Gerät geprüft.
 
-Das ist bewusst nur der Notnagel: sobald `0x3F` auf der Hardware bestätigt ist, fliegt der Parameter raus.
+Falls nicht, läuft die Sonnenkurve auf dem Default-Datum aus `setup()` bzw. auf dem weiter, was die RTC noch hält — das Gerät arbeitet also, nur eben mit falschem Tagesdatum. Einen Listenparameter zum Nachhelfen gibt es bewusst nicht mehr: eine Funktion, die von einem CCU-Programm abhängt, gehört nicht in dieses Gerät.
+
+Zum Nachstellen dann `AquaTimeSync.h` heranziehen — der Request-Frame und das erwartete Antwortformat stehen dort komplett im Kopfkommentar.
 
 ### Diagnose
 

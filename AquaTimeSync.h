@@ -26,9 +26,10 @@
 // verschoben, nur die Epoche von 2000 auf 1970 umgerechnet.
 //
 // ⚠ OFFEN: verifiziert ist 0x3F bisher nur mit einer HM-Original-ID (0x00AD).
-// Ob der rfd auch einem Geraet mit eigener ID (0xFC65) antwortet, ist
-// ungeprueft. Solange das offen ist, bleibt CURRENT_TIME in List0 als
-// Notnagel bestehen (siehe AquaList0.h / AquaOutput.h).
+// Ob der rfd auch einem Geraet mit eigener ID (0xFC65) antwortet, muss der
+// Hardware-Test zeigen. Es gibt bewusst KEINEN Fallback mehr - bleibt die
+// Antwort aus, laeuft die Sonnenkurve auf dem RTC-/Default-Datum weiter
+// (siehe setup() im Sketch).
 
 #ifndef _AQUA_TIME_SYNC_H_
 #define _AQUA_TIME_SYNC_H_

@@ -42,9 +42,8 @@ public:
   }
 
   // UTC aus Unix-Epoch (Sekunden seit 1970-01-01) setzen.
-  // Aufrufer: TimeSyncDevice::process() nach einer 0x3F-Antwort der Zentrale
-  // (Regelfall), sowie der AquaOutput-Tick beim Fallback ueber den
-  // CURRENT_TIME-Listenparameter.
+  // Einziger Aufrufer: TimeSyncDevice::process() nach einer 0x3F-Antwort
+  // der Zentrale.
   void setEpoch(uint32_t epoch) {
     tm_t t;
     rtc.breakTime((time_t)epoch, t);

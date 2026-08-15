@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="ISO-8859-1"?>
-<device version="2">
+<device version="3">
   <supported_types>
     <type name="Vivarium 5-Channel LED PWM + Sun/Moon" id="HB-LC-Dim5-VIVA-CV" priority="2">
       <parameter index="10.0" size="2.0" const_value="0xFC65"/>
@@ -61,14 +61,9 @@
       <physical type="integer" interface="config" list="0" index="0x27" size="1" />
       <conversion type="float_integer_scale" factor="10" offset="10" />
     </parameter>
-    <!-- CURRENT_TIME: UTC-Unix-Epoch (4 Byte big-endian uint32).
-         Wird von einem CCU-Skript einmal taeglich gesetzt; der Sketch
-         erkennt den Wertewechsel und aktualisiert die RTC. EEPROM-Schreiben
-         pro Sync = 4 Bytes -> AT24C-Endurance kein Problem (~365 Writes/Jahr). -->
-    <parameter id="CURRENT_TIME" operations="read,write">
-      <logical type="integer" min="0" max="2147483647" default="0" unit="s" />
-      <physical type="integer" interface="config" list="0" index="0x28" size="4" />
-    </parameter>
+    <!-- Kein Zeit-Parameter: Datum/Uhrzeit holt sich das Geraet selbst per
+         BidCoS-Typ 0x3F bei der Zentrale (siehe AquaTimeSync.h). Das liegt
+         auf der Protokollebene und gehoert deshalb in kein Geraete-XML. -->
   </paramset>
   <channels>
     <channel index="0" type="MAINTENANCE" ui_flags="internal" class="maintenance" count="1">

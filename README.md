@@ -106,7 +106,7 @@ Funktional fertig. Auf Hardware verifiziert:
 - WW/KW-getrennte Steuerung pro Tagesphase ✓
 
 Noch offen:
-- ⚠️ Der **`0x3F`-Zeitsync** ist kompiliert, aber noch nicht am lebenden Gerät gegengeprüft. Das Protokoll ist gegen OpenCCU verifiziert — allerdings mit einer eQ-3-Original-Geräte-ID. Ob der `rfd` auch einem Gerät mit eigener ID (`0xFC65`) antwortet, muss der erste Hardware-Lauf zeigen. Bis dahin bleibt `CURRENT_TIME` als Fallback in Liste 0 erhalten.
+- ⚠️ Der **`0x3F`-Zeitsync** ist kompiliert, aber noch nicht am lebenden Gerät gegengeprüft. Das Protokoll ist gegen OpenCCU verifiziert — allerdings mit einer eQ-3-Original-Geräte-ID. Ob der `rfd` auch einem Gerät mit eigener ID (`0xFC65`) antwortet, muss der erste Hardware-Lauf zeigen.
 - Flash steht bei **94 %** (61.980 / 65.536 Bytes) — die TFT-Anzeige (`USE_TFT`) passt damit nicht zusätzlich hinein.
 
 ---

@@ -32,8 +32,9 @@ DEFREGISTER(Aqua5PWMReg0, MASTERID_REGS,
     0x22, 0x23,    // LONGITUDE        (high, low) - signed int16 big-endian
     0x24, 0x25,    // TIMEZONE_HOURS   (high, low) - signed int16 big-endian
     0x26,          // SUN_OFFSET_MIN              - byte, factor=1  offset=100
-    0x27,          // MOON_OFFSET_DAYS            - byte, factor=10 offset=10
-    0x28, 0x29, 0x2A, 0x2B)    // CURRENT_TIME (4 bytes BE) - Unix UTC epoch
+    0x27)          // MOON_OFFSET_DAYS            - byte, factor=10 offset=10
+// Die Uhrzeit steht bewusst NICHT in dieser Liste: sie kommt ueber
+// BidCoS 0x3F direkt von der Zentrale (AquaTimeSync.h).
 
 class Aqua5PWMList0 : public RegList0<Aqua5PWMReg0> {
 public:
@@ -50,7 +51,6 @@ public:
     timezoneHours(1);      // UTC+1 MEZ
     sunOffsetMin(0);       // 0 = keine Verschiebung
     moonOffsetDays(0);     // 0 = keine Verschiebung
-    currentTime(0);        // 0 = "noch nie gesetzt", AquaOutput ignoriert initial
   }
 
   // Helper: 2 bytes big-endian -> unsigned uint16
@@ -128,24 +128,6 @@ public:
     return writeRegister(0x27, (uint8_t)((int16_t)(v + 10) * 10));
   }
 
-  // ---- Current Time (Unix UTC epoch, uint32 big-endian) ----
-  // FALLBACK-Pfad. Das Geraet holt sich die Zeit selbst per BidCoS 0x3F
-  // bei der Zentrale (AquaTimeSync.h) - dieser Parameter ist
-  // nur noch der Notnagel, falls der rfd einem 0xFCxx-Geraet nicht
-  // antwortet. AquaOutput erkennt einen Wertewechsel und ruft
-  // AquaTime::setEpoch() auf. Wert ist TZ-unabhaengiges UTC.
-  uint32_t currentTime() const {
-    return ((uint32_t)readRegister(0x28) << 24)
-         | ((uint32_t)readRegister(0x29) << 16)
-         | ((uint32_t)readRegister(0x2A) <<  8)
-         |  (uint32_t)readRegister(0x2B);
-  }
-  bool currentTime(uint32_t v) const {
-    return writeRegister(0x28, (uint8_t)((v >> 24) & 0xFF))
-        && writeRegister(0x29, (uint8_t)((v >> 16) & 0xFF))
-        && writeRegister(0x2A, (uint8_t)((v >>  8) & 0xFF))
-        && writeRegister(0x2B, (uint8_t)( v        & 0xFF));
-  }
   // Kompatibilitaets-API fuer Code, der mit Minuten rechnet (AquaTime, AquaSun).
   int16_t timezoneMinutes() const {
     return timezoneHours() * 60;

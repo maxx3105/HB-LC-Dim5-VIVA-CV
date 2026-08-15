@@ -42,8 +42,7 @@ public:
       pR(pinR), pG(pinG), pB(pinB), pWW(pinWW), pKW(pinKW),
       time(t),
       tickInterval(seconds2ticks(1)),     // Channel-Polling im Sekundentakt
-      lastFullComputeMs(0),
-      lastSeenEpoch(0xFFFFFFFFUL)         // wird im init() auf aktuellen Wert gesetzt
+      lastFullComputeMs(0)
   {
     for (uint8_t i = 0; i < 3; i++) lastLvl[i] = 0xFF;  // Ungueltig -> erster Tick = full
   }
@@ -54,11 +53,6 @@ public:
     pinMode(pB,  OUTPUT); analogWrite(pB,  0);
     pinMode(pWW, OUTPUT); analogWrite(pWW, 0);
     pinMode(pKW, OUTPUT); analogWrite(pKW, 0);
-
-    // Initialen CURRENT_TIME-Wert merken, damit beim ersten Tick nicht
-    // versehentlich ein stale-EEPROM-Wert auf die RTC gespiegelt wird.
-    // Nur CCU-Updates NACH dem Boot werden als "neu" erkannt.
-    lastSeenEpoch = sdev.getList0().currentTime();
 
     set(tickInterval);
     as::sysclock.add(*this);
@@ -115,24 +109,8 @@ private:
     uint8_t programIdx = (lvl[2] + 20) / 40;
     if (programIdx > 4) programIdx = 4;
 
-    // ---- Zeit-Resync FALLBACK ueber den Listenparameter ----
-    // Der regulaere Weg ist die autarke 0x3F-Abfrage bei der Zentrale
-    // (AquaTimeSync.h) - dafuer braucht es weder Datenpunkt noch
-    // CCU-Programm. Dieser Pfad bleibt nur als Notnagel bestehen, solange
-    // nicht verifiziert ist, dass der rfd auch einem Geraet mit eigener ID
-    // (0xFC65) auf 0x3F antwortet. Wer CURRENT_TIME von Hand oder per
-    // putParamset setzt, ueberschreibt die RTC weiterhin.
-    // Schutz vor stale-Werten nach Reboot: init() hat lastSeenEpoch auf den
-    // aktuellen EEPROM-Stand gesetzt, also reagieren wir nur auf
-    // Schreibvorgaenge AB JETZT.
-    uint32_t epoch = geo.currentTime();
-    if (epoch != lastSeenEpoch && epoch > 1700000000UL) {
-      // Sanity: > 2023-11-14 (vermeidet zufaellige Sub-Wert-Zaehler-Updates)
-      time.setEpoch(epoch);
-      lastSeenEpoch = epoch;
-      DPRINT(F("viva time-resync: epoch=")); DDECLN(epoch);
-    }
-
+    // Die Uhrzeit kommt ausschliesslich per BidCoS 0x3F von der Zentrale
+    // (AquaTimeSync.h) - hier ist dafuer nichts zu tun.
     int16_t tz = geo.timezoneMinutes();
     if (tz < -720 || tz > 720) tz = 60;   // Sanity: bei EEPROM-Muell Default MEZ
     time.setTimezoneMinutes(tz);
@@ -224,13 +202,12 @@ private:
     DPRINT(F(" tzMin="));    DDEC(tz);
     DPRINT(F(" latD="));     DDEC(geo.latitudeDeci());
     DPRINT(F(" lonD="));     DDEC(geo.longitudeDeci());
-    DPRINT(F(" epoch="));    DDEC(geo.currentTime());
     // Raw EEPROM bytes fuer Diagnose der CCU<->Sketch-Konvertierung.
-    // Layout: 20|21 = LAT i16BE deci, 22|23 = LON i16BE deci, 24|25 = TZ i16BE hours,
-    //         28|29|2A|2B = CURRENT_TIME u32BE Unix-Epoch.
+    // Layout: 20|21 = LAT i16BE deci, 22|23 = LON i16BE deci,
+    //         24|25 = TZ i16BE hours, 26 = SUN_OFFSET, 27 = MOON_OFFSET.
     DPRINT(F(" sunOff="));  DDEC(sunOffMin);
     DPRINT(F(" moonOff=")); DDEC(moonOffDay);
-    DPRINT(F(" raw[20-2B]="));
+    DPRINT(F(" raw[20-27]="));
     DHEX(geo.readRegister(0x20)); DPRINT(F(","));
     DHEX(geo.readRegister(0x21)); DPRINT(F(","));
     DHEX(geo.readRegister(0x22)); DPRINT(F(","));
@@ -238,11 +215,7 @@ private:
     DHEX(geo.readRegister(0x24)); DPRINT(F(","));
     DHEX(geo.readRegister(0x25)); DPRINT(F(","));
     DHEX(geo.readRegister(0x26)); DPRINT(F(","));
-    DHEX(geo.readRegister(0x27)); DPRINT(F(" / "));
-    DHEX(geo.readRegister(0x28)); DPRINT(F(","));
-    DHEX(geo.readRegister(0x29)); DPRINT(F(","));
-    DHEX(geo.readRegister(0x2A)); DPRINT(F(","));
-    DHEX(geo.readRegister(0x2B));
+    DHEX(geo.readRegister(0x27));
     DPRINT(F(" doy="));      DDEC(doy);
     DPRINT(F(" sr="));       DDEC(sr);
     DPRINT(F(" ss="));       DDEC(ss);
@@ -261,7 +234,6 @@ private:
   uint32_t    tickInterval;
   uint8_t     lastLvl[3];          // letzter gelesener Channel-Status (Ch1..Ch3)
   uint32_t    lastFullComputeMs;   // millis() vom letzten Full-Compute
-  uint32_t    lastSeenEpoch;       // letzter gelesener CURRENT_TIME-Wert (fuer Change-Detection)
 };
 
 } // namespace aqua

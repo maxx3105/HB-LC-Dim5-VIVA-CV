@@ -37,9 +37,8 @@
 | TIMEZONE_HOURS | -12.0..+14.0 h | 1.0 (MEZ) | 0x24-0x25 |
 | SUN_OFFSET_MIN | -100.0..+100.0 min | 0.0 | 0x26 |
 | MOON_OFFSET_DAYS | -10.0..+10.0 d | 0.0 | 0x27 |
-| CURRENT_TIME | UTC Unix-Epoch | 0 | 0x28-0x2B |
 
-`CURRENT_TIME` ist nur der **Fallback**, falls die `0x3F`-Abfrage unbeantwortet bleibt — im Normalbetrieb nicht anfassen.
+Kein Zeit-Parameter: Datum und Uhrzeit kommen per BidCoS `0x3F` von der Zentrale, das steht in keinem Geräte-XML.
 
 ### Hardware-PWM-Pins
 
