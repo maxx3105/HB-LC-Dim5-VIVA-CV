@@ -129,8 +129,11 @@ public:
   }
 
   // ---- Current Time (Unix UTC epoch, uint32 big-endian) ----
-  // Wird per CCU-Konfig-Skript einmal taeglich geschrieben (TZ-unabhaengiges UTC).
-  // AquaOutput erkennt Wertewechsel und ruft AquaTime::setEpoch() auf.
+  // FALLBACK-Pfad. Das Geraet holt sich die Zeit selbst per BidCoS 0x3F
+  // bei der Zentrale (AquaTimeSync.h) - dieser Parameter ist
+  // nur noch der Notnagel, falls der rfd einem 0xFCxx-Geraet nicht
+  // antwortet. AquaOutput erkennt einen Wertewechsel und ruft
+  // AquaTime::setEpoch() auf. Wert ist TZ-unabhaengiges UTC.
   uint32_t currentTime() const {
     return ((uint32_t)readRegister(0x28) << 24)
          | ((uint32_t)readRegister(0x29) << 16)

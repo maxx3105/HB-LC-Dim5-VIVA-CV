@@ -2,22 +2,20 @@
 //
 // Ersetzt die Standard-DimmerControl-Logik: die 5 echten PWM-Pins werden
 // nicht mehr vom DimmerControl bedient, sondern hier zyklisch (1 Hz) aus
-// den 5 Programm-Channels + Geo-Sonnenstand + Mondphase berechnet.
+// den 3 Steuer-Channels + Geo-Sonnenstand + Mondphase berechnet.
 //
-// Kanal-Belegung (Programm-Aktivierung):
-//   Ch1  Suesswasser-Tageslicht    (Level 0..200, >0 = aktiv)
-//   Ch2  Meerwasser-Tageslicht
-//   Ch3  Wueste-Terrarium
-//   Ch4  Jungel-Terrarium
-//   Ch5  Mondlicht                  (ueberlagert nachts wenn aktiv)
+// Kanal-Belegung (seit dem 3-Kanal-Refactor):
+//   Ch1  Tageslicht-Master   DIMMER      Helligkeits-Cap fuers Tagesprofil
+//   Ch2  Mondphasen-Master   DIMMER      Helligkeits-Cap fuers Nacht-Overlay
+//   Ch3  Programm-Selector   HB_PROGRAM  Neutral/Suessw./Meerw./Wueste/Jungel
 //
-// Exklusivitaet: "Letzter gewinnt" via Maximum-Wahl - das aktive Tagesprofil
-// ist das mit dem hoechsten Level (Ch1..Ch4). Mondlicht (Ch5) wird zusaetzlich
-// dazugemischt wenn die Sonne unter Horizont steht.
+// Ch1 = 0 schaltet das Tageslicht komplett ab, egal welches Programm in Ch3
+// steht. Das Mond-Overlay kommt nur bei PHASE_NIGHT dazu und wird zusaetzlich
+// mit der aktuellen Mondphase moduliert.
 //
 // Geodaten (Lat/Lon/TZ) liegen in List0 (Aqua5PWMList0), sichtbar im
-// maint_ch_master (Wartungskanal) der CCU. Mit sint4_sintx-Conversion sind
-// signed Werte stabil - egal in welchem Paramset.
+// dimmer_dev_master (Geraete-Einstellungen) der CCU. Die Umrechnung auf
+// unsigned-Ranges macht die XML-conversion, siehe AquaList0.h.
 
 #ifndef _AQUA_OUTPUT_H_
 #define _AQUA_OUTPUT_H_
@@ -79,7 +77,7 @@ private:
   }
 
   void process() {
-    // 3-Channel-Architektur (v1.1):
+    // 3-Channel-Architektur:
     //   Ch1 = Tageslicht-Master (Slider 0..100% = Helligkeits-Cap fuer Tagesprofil)
     //   Ch2 = Mondphasen-Master (Slider 0..100% = Helligkeits-Cap fuer Mond-Overlay)
     //   Ch3 = Programm-Selector (Option 0..4: Neutral/Suessw./Meerw./Wueste/Jungel)
@@ -117,11 +115,16 @@ private:
     uint8_t programIdx = (lvl[2] + 20) / 40;
     if (programIdx > 4) programIdx = 4;
 
-    // ---- CCU-Zeit-Resync ----
-    // Wenn die CCU einen neuen UTC-Epoch geschrieben hat (CURRENT_TIME-Param
-    // in List0 hat sich geaendert), RTC aktualisieren. Schutz vor stale-Werten
-    // nach Reboot: init() hat lastSeenEpoch auf den aktuellen EEPROM-Stand
-    // gesetzt, also reagieren wir nur auf CCU-Schreibvorgaenge AB JETZT.
+    // ---- Zeit-Resync FALLBACK ueber den Listenparameter ----
+    // Der regulaere Weg ist die autarke 0x3F-Abfrage bei der Zentrale
+    // (AquaTimeSync.h) - dafuer braucht es weder Datenpunkt noch
+    // CCU-Programm. Dieser Pfad bleibt nur als Notnagel bestehen, solange
+    // nicht verifiziert ist, dass der rfd auch einem Geraet mit eigener ID
+    // (0xFC65) auf 0x3F antwortet. Wer CURRENT_TIME von Hand oder per
+    // putParamset setzt, ueberschreibt die RTC weiterhin.
+    // Schutz vor stale-Werten nach Reboot: init() hat lastSeenEpoch auf den
+    // aktuellen EEPROM-Stand gesetzt, also reagieren wir nur auf
+    // Schreibvorgaenge AB JETZT.
     uint32_t epoch = geo.currentTime();
     if (epoch != lastSeenEpoch && epoch > 1700000000UL) {
       // Sanity: > 2023-11-14 (vermeidet zufaellige Sub-Wert-Zaehler-Updates)

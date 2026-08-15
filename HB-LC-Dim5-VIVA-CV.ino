@@ -36,6 +36,7 @@
 #include "AquaSun.h"
 #include "AquaMoon.h"
 #include "AquaList0.h"
+#include "AquaTimeSync.h"
 #include "AquaDimmerControl.h"
 #include "AquaOutput.h"
 
@@ -101,7 +102,11 @@ const struct DeviceInfo PROGMEM devinfo = {
 typedef LibSPI<CC1101_CS> RadioSPI;
 typedef AskSin<StatusLed<LED_BUILTIN>,NoBattery,Radio<RadioSPI,CC1101_GDO0> > HalType;
 typedef DimmerChannel<HalType,PEERS_PER_CHANNEL,Aqua5PWMList0> ChannelType;
-typedef DimmerDevice<HalType,ChannelType,3,1,Aqua5PWMList0> DimmerType;
+typedef DimmerDevice<HalType,ChannelType,3,1,Aqua5PWMList0> DimmerBase;
+// TimeSyncDevice haengt den 0x3F-Handler (Zeitabfrage bei der Zentrale) vor
+// die Standard-process()-Kette. Alles andere - Channels, DimmerControl-
+// Anbindung (channelCount/virtualCount/dimmerChannel) - erbt unveraendert.
+typedef aqua::TimeSyncDevice<DimmerBase> DimmerType;
 
 HalType hal;
 DimmerType sdev(devinfo,0x20);
@@ -155,6 +160,11 @@ TempSens tempsensor;
 aqua::AquaTime aquaTime;
 aqua::AquaOutput<DimmerType,ControlType> aquaOutput(sdev, control,
     DIMMER1_PIN, DIMMER2_PIN, DIMMER3_PIN, DIMMER4_PIN, DIMMER5_PIN, aquaTime);
+
+// ===== Zeit-Sync: das Geraet fragt die Uhrzeit selbst bei der CCU ab =====
+// Erstversuch 30 s nach Boot, Retry alle 5 min, nach Erfolg 1x taeglich.
+// Details + die zwei Protokoll-Fallen stehen in AquaTimeSync.h.
+aqua::TimeSyncAlarm<DimmerType> timeSync(sdev);
 
 // ===== TFT-Display =====
 #ifdef USE_TFT
@@ -369,6 +379,12 @@ void setup () {
   tempsensor.init();
   sdev.initDone();
   sdev.led().invert(true);
+
+  // Zeit-Sync scharfschalten. timeSink() MUSS vor dem ersten Alarm-Trigger
+  // stehen, sonst laeuft die 0x3F-Antwort ins Leere. Erstversuch nach 30 s -
+  // bis dahin faehrt die Sonnenkurve auf dem RTC-/Default-Datum von oben.
+  sdev.timeSink(aquaTime);
+  sysclock.add(timeSync);
 
 #ifdef USE_TFT
   // Display-Update-Loop starten (1 Hz)

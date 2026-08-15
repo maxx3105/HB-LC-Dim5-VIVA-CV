@@ -1,10 +1,10 @@
-// AquaTime.h — RTC-Wrapper fuer HB-LC-Aqua5PWM-CV
+// AquaTime.h — RTC-Wrapper fuer HB-LC-Dim5-VIVA-CV
 //
 // Nutzt die im stm32duino-Maple-Core enthaltene RTClock-Lib.
 // LSE (32.768-kHz-Quarz) wird bevorzugt, weil genau; LSI (~40 kHz interner
 // Oszillator) als Fallback. Y2-Quarz ist auf vielen Bluepill-Klonen NICHT
 // bestueckt - dann laeuft die RTC nur halb-genau (mehrere Minuten Drift/Tag),
-// reicht aber zwischen den CCU-Resync-Intervallen.
+// reicht aber zwischen den Resync-Intervallen (siehe AquaTimeSync.h).
 //
 // Die Zeit wird intern als UTC gehalten. Lokal-Konvertierung erfolgt ueber
 // einen Offset in Minuten (z.B. 60 fuer MEZ, 120 fuer MESZ).
@@ -42,8 +42,9 @@ public:
   }
 
   // UTC aus Unix-Epoch (Sekunden seit 1970-01-01) setzen.
-  // Wird vom AquaOutput-Tick aufgerufen wenn die CCU einen neuen
-  // CURRENT_TIME-Konfig-Wert geschrieben hat.
+  // Aufrufer: TimeSyncDevice::process() nach einer 0x3F-Antwort der Zentrale
+  // (Regelfall), sowie der AquaOutput-Tick beim Fallback ueber den
+  // CURRENT_TIME-Listenparameter.
   void setEpoch(uint32_t epoch) {
     tm_t t;
     rtc.breakTime((time_t)epoch, t);
